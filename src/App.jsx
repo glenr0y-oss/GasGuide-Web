@@ -43,7 +43,11 @@ function AppShell({ activeTab, setActiveTab, ActiveScreen }) {
         <span className="app-title">GasGuide</span>
       </header>
 
-      <main className="app-content">
+      {/* Keyed by tab so every tab opens scrolled to the top. Without the
+          key the one scroll container kept the last tab's position, and
+          "Worth it?" could open with its autofocused Payout field hidden
+          under the pinned verdict card. */}
+      <main className="app-content" key={activeTab}>
         <ActiveScreen />
       </main>
 

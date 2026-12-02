@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useVehicle } from '../context/VehicleContext';
 import { usePreferences } from '../context/PreferencesContext';
 import { RETURN_MINUTES_PER_MILE, computeOffer, describeReason, formatMoney, parseAmount } from '../lib/offerMath';
@@ -22,6 +22,7 @@ const WARNING_COPY = {
 };
 
 export default function OfferScreen() {
+  const dockRef = useStickyClearance();
   const {
     vehicles,
     selectedVehicle,
@@ -74,7 +75,9 @@ export default function OfferScreen() {
 
   return (
     <div className="screen">
-      <VerdictCard result={result} afterCosts={afterCosts} fuelWord={fuelWord} />
+      <div className="verdict-dock" ref={dockRef}>
+        <VerdictCard result={result} afterCosts={afterCosts} fuelWord={fuelWord} />
+      </div>
 
       {result.warnings.length > 0 && (
         <div className="warning-list" role="status">
@@ -404,4 +407,32 @@ function FloorsCard({ floors, wear, afterCosts, onFloors, onWear }) {
       )}
     </section>
   );
+}
+
+// The verdict stays pinned to the top while you type, so the scroll
+// container needs to know how tall it is: otherwise a field that gets focus
+// (or that the browser scrolls to when the keyboard opens) can land right
+// under the card. Measures the pinned dock and sets scroll-padding-top on
+// the nearest scroll container to match, updating as the card grows or
+// shrinks (empty → verdict, one reason → two, narrow screens wrapping).
+const CLEARANCE_GAP_PX = 8;
+
+function useStickyClearance() {
+  const ref = useRef(null);
+  useEffect(() => {
+    const dock = ref.current;
+    const scroller = dock?.closest('.app-content');
+    if (!dock || !scroller || typeof ResizeObserver === 'undefined') return undefined;
+    const apply = () => {
+      scroller.style.scrollPaddingTop = `${Math.ceil(dock.getBoundingClientRect().height) + CLEARANCE_GAP_PX}px`;
+    };
+    apply();
+    const observer = new ResizeObserver(apply);
+    observer.observe(dock);
+    return () => {
+      observer.disconnect();
+      scroller.style.scrollPaddingTop = '';
+    };
+  }, []);
+  return ref;
 }

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { PreferencesProvider } from '../context/PreferencesContext';
 import { VehicleProvider } from '../context/VehicleContext';
@@ -158,4 +158,67 @@ describe('when the browser blocks storage', () => {
       Object.defineProperty(globalThis, 'localStorage', original);
     }
   });
+
+  describe('keeping focused fields clear of the pinned verdict', () => {
+    let OriginalResizeObserver;
+    let observed;
+    beforeEach(() => {
+      OriginalResizeObserver = globalThis.ResizeObserver;
+      observed = [];
+      globalThis.ResizeObserver = class {
+        constructor(callback) {
+          this.callback = callback;
+        }
+        observe(el) {
+          observed.push({ el, fire: () => this.callback([]) });
+        }
+        disconnect() {
+          this.disconnected = true;
+        }
+      };
+    });
+    afterEach(() => {
+      globalThis.ResizeObserver = OriginalResizeObserver;
+    });
+
+    function renderInScroller() {
+      return render(
+        <main className="app-content">
+          <PreferencesProvider>
+            <VehicleProvider>
+              <OfferScreen />
+            </VehicleProvider>
+          </PreferencesProvider>
+        </main>
+      );
+    }
+
+    it('pads the scroll container by the pinned card height plus a gap', () => {
+      const rect = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({ height: 190.4 });
+      const { container } = renderInScroller();
+      expect(container.querySelector('.app-content').style.scrollPaddingTop).toBe('199px');
+      rect.mockRestore();
+    });
+
+    it('follows the card as it grows', () => {
+      const rect = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({ height: 120 });
+      const { container } = renderInScroller();
+      const scroller = container.querySelector('.app-content');
+      expect(scroller.style.scrollPaddingTop).toBe('128px');
+      rect.mockReturnValue({ height: 230 });
+      observed[0].fire();
+      expect(scroller.style.scrollPaddingTop).toBe('238px');
+      rect.mockRestore();
+    });
+
+    it('cleans up when the tab closes', () => {
+      const rect = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({ height: 120 });
+      const { container, unmount } = renderInScroller();
+      const scroller = container.querySelector('.app-content');
+      unmount();
+      expect(scroller.style.scrollPaddingTop).toBe('');
+      rect.mockRestore();
+    });
+  });
 });
+
