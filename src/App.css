@@ -858,15 +858,24 @@
 }
 
 /* "Worth it?" verdict — pinned to the top like the Trip Cost hero, so the
-   answer stays visible while the phone keyboard covers the bottom half. */
-.verdict-card {
+   answer stays visible while the phone keyboard covers the bottom half.
+   The dock is what sticks: a full-width strip of the app background behind
+   the card, so content scrolling underneath can't show through the card's
+   rounded corners or the screen's side padding. The negative margins cancel
+   the extra padding, so the card sits exactly where it did before it pins. */
+.verdict-dock {
   position: sticky;
   top: 0;
   z-index: 5;
+  margin: calc(-1 * var(--space-sm)) calc(-1 * var(--space-lg)) var(--space-sm);
+  padding: var(--space-sm) var(--space-lg);
+  background: var(--cream);
+}
+
+.verdict-card {
   display: flex;
   flex-direction: column;
   gap: var(--space-sm);
-  margin-bottom: var(--space-md);
   padding: var(--space-lg);
   border-radius: var(--radius-lg);
   box-shadow: 0 10px 24px -14px rgba(18, 42, 32, 0.55);
@@ -917,29 +926,35 @@
   font-weight: 800;
 }
 
+/* Each figure takes the width it needs (a long $/hr like $101.11 gets more
+   room than a short net), and if the three still can't share a line — a
+   320px screen with Display Zoom or large text — the last one moves to a
+   second line instead of running into its neighbour. Sizes also scale
+   with the screen so that wrap stays rare: full 22px from ~395px wide. */
 .verdict-stats {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: var(--space-sm);
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  column-gap: var(--space-md);
+  row-gap: var(--space-sm);
 }
 
 .verdict-stat {
   display: flex;
   flex-direction: column;
   gap: 2px;
-  min-width: 0;
 }
 
 .verdict-stat-value {
   font-family: var(--font-heading);
-  font-size: 22px;
+  font-size: clamp(16px, 5.4vw, 22px);
   font-weight: 800;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
 
 .verdict-stat-unit {
-  font-size: 14px;
+  font-size: clamp(12px, 3.6vw, 14px);
   font-weight: 700;
   opacity: 0.8;
 }
@@ -1145,7 +1160,6 @@
     font-size: 38px;
   }
 
-  .verdict-stat-value {
-    font-size: 19px;
-  }
+  /* .verdict-stat-value scales on its own (see its clamp); a fixed size
+     here would override that and bring back the 320px collision. */
 }
