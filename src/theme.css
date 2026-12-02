@@ -38,6 +38,22 @@
   --tab-active-color: var(--amber);
 }
 
+/* "Worth it?" verdict card. Built from the palette above — amber stays
+   reserved for prices, so Borderline uses sage, not a yellow.
+   Declared on .pro-theme as well as :root on purpose: a custom property
+   that points at another one resolves where it is declared, so tokens set
+   only on :root would keep the free --forest even inside .pro-theme. Any
+   token built from a remapped one needs this same double declaration. */
+:root,
+.pro-theme {
+  --verdict-take-bg: var(--forest);
+  --verdict-take-fg: var(--cream);
+  --verdict-borderline-bg: var(--sage);
+  --verdict-borderline-fg: var(--forest-dark);
+  --verdict-decline-bg: var(--danger);
+  --verdict-decline-fg: var(--white);
+}
+
 * {
   box-sizing: border-box;
 }
