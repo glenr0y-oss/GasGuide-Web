@@ -171,6 +171,45 @@
   margin: 0 0 var(--space-sm);
 }
 
+/* Destination search: type, then Enter or Search. No search-as-you-type —
+   Nominatim's usage policy forbids autocomplete. */
+.search-row {
+  display: flex;
+  gap: var(--space-sm);
+  align-items: stretch;
+}
+
+.search-row .text-input {
+  flex: 1;
+  min-width: 0;
+}
+
+.search-button {
+  min-height: 48px;
+  padding: 0 var(--space-md);
+  background: var(--forest);
+  color: var(--cream);
+  border: none;
+  border-radius: var(--radius-md);
+  font-family: var(--font-heading);
+  font-weight: 700;
+  font-size: 15px;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.search-button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.route-credit {
+  display: block;
+  margin-top: 2px;
+  font-size: 11px;
+  color: var(--slate);
+}
+
 /* Destination search results dropdown */
 .search-results {
   display: flex;
@@ -182,27 +221,77 @@
   overflow: hidden;
 }
 
+.search-results-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-sm);
+  padding: 0 0 0 var(--space-md);
+  min-height: 40px;
+  border-bottom: 1px solid var(--border);
+  font-size: 12px;
+  color: var(--slate);
+}
+
+.search-results-close {
+  width: 44px;
+  height: 40px;
+  background: none;
+  border: none;
+  color: var(--slate);
+  font-size: 16px;
+  cursor: pointer;
+}
+
+/* One compact row per place: name, then town on a single line, distance at
+   the right, so five results don't push the map off the screen. */
 .search-result-row {
   min-height: 48px;
   display: flex;
   align-items: center;
+  gap: var(--space-sm);
   width: 100%;
-  padding: 0 var(--space-md);
+  padding: var(--space-xs) var(--space-md);
   background: none;
   border: none;
   border-bottom: 1px solid var(--border);
   text-align: left;
   font-family: inherit;
-  font-size: 14px;
   color: var(--charcoal);
   cursor: pointer;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 
 .search-result-row:last-child {
   border-bottom: none;
+}
+
+.search-result-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1;
+}
+
+.search-result-name,
+.search-result-detail {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.search-result-name {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.search-result-detail {
+  font-size: 12px;
+  color: var(--slate);
+}
+
+.search-result-distance {
+  flex-shrink: 0;
+  font-size: 13px;
 }
 
 .divider {
@@ -379,6 +468,37 @@
   border-bottom: 1px solid var(--border);
 }
 
+/* Log a fill-up — the app's main ask, so a full-width primary button right
+   under the pinned trip total (not a dashed afterthought at the bottom). */
+.fillup-cta {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  width: 100%;
+  min-height: 56px;
+  margin-top: var(--space-md);
+  padding: var(--space-sm) var(--space-md);
+  background: var(--forest);
+  color: var(--cream);
+  border: none;
+  border-radius: var(--radius-md);
+  text-align: left;
+  font-family: inherit;
+  cursor: pointer;
+}
+
+.fillup-cta-title {
+  font-family: var(--font-heading);
+  font-weight: 700;
+  font-size: 16px;
+}
+
+.fillup-cta-sub {
+  font-size: 12px;
+  opacity: 0.85;
+}
+
 .hero-cost-row {
   display: flex;
   align-items: baseline;
@@ -522,19 +642,28 @@
   border-width: 5px;
 }
 
-/* Map screen */
+/* Map screen.
+   Leaflet stacks its panes and controls at z-index 400-1000. Without
+   `isolation: isolate` those layers compete with the rest of the page, so
+   the Trip Cost map drew over the pinned trip total while scrolling past it
+   ("trailing"). Isolating each map keeps its layers inside its own box. */
 .map-container {
   width: 100%;
   height: 42vh;
+  isolation: isolate;
 }
 
-/* Destination picker map (embedded in Trip Cost, not the full Stations tab) */
+/* Destination picker map (embedded in Trip Cost, not the full Stations tab).
+   translateZ(0) gives the rounded clip its own layer, so iOS Safari clips
+   the map's moving tiles to the corners while scrolling. */
 .picker-map {
   width: 100%;
   height: 200px;
   border-radius: var(--radius-md);
   overflow: hidden;
   margin-top: var(--space-sm);
+  isolation: isolate;
+  transform: translateZ(0);
 }
 
 .dest-pin {

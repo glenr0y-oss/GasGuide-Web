@@ -6,6 +6,7 @@ import { usePreferences } from '../context/PreferencesContext';
 import { useGeolocation } from '../hooks/useGeolocation';
 import { haversineMiles } from '../utils/geo';
 import DestinationPicker from '../components/DestinationPicker';
+import { distanceSourceLabel } from '../lib/routing';
 import FillUpModal from '../components/FillUpModal';
 import PriceBadge from '../components/PriceBadge';
 
@@ -33,7 +34,10 @@ export default function TripCostScreen() {
   const priceUnitLabel = getPriceUnitLabel(selectedVehicle.fuelKind);
   const efficiencyUnitLabel = getEfficiencyUnitLabel(selectedVehicle);
 
-  const [distanceMiles, setDistanceMiles] = useState(0);
+  // { miles, source } — source says how the miles were measured (road /
+  // straight-line / typed) so the total never shows an unlabelled distance.
+  const [distance, setDistance] = useState({ miles: 0, source: 'none' });
+  const distanceMiles = distance.miles;
   const [showFillUp, setShowFillUp] = useState(false);
   // Stations already prompted for this session, so closing the modal
   // doesn't just reopen it on the next render while still parked there.
@@ -70,6 +74,7 @@ export default function TripCostScreen() {
         </div>
         <span className="hero-cost-caption">
           {distanceMiles.toFixed(1)} mi
+          {distance.source !== 'none' ? ` ${distanceSourceLabel(distance.source)}` : ''}
           {realEfficiency ? ` · using your real ${efficiencyUnitLabel}` : ''}
         </span>
         {bestPrice && (
@@ -78,6 +83,14 @@ export default function TripCostScreen() {
           </div>
         )}
       </div>
+
+      {/* The main thing GasGuide asks of drivers, so it sits right under the
+          total, not at the bottom. The line under it says what it does today; once the shared price network exists,
+          lead with "Help keep prices accurate nearby" (CLAUDE.md). */}
+      <button className="fillup-cta" onClick={() => setShowFillUp(true)}>
+        <span className="fillup-cta-title">⛽ Log a fill-up</span>
+        <span className="fillup-cta-sub">Updates your gas price and measures your real MPG.</span>
+      </button>
 
       <div className="divider" />
 
@@ -97,7 +110,7 @@ export default function TripCostScreen() {
       <span className="label section-spacing">2. Where are you headed?</span>
       <p className="hint">Search an address, then drag the pin to the exact spot.</p>
       <DestinationPicker
-        onDistanceChange={setDistanceMiles}
+        onDistanceChange={setDistance}
         userLocation={userLocation}
         locationStatus={locationStatus}
       />
@@ -115,10 +128,6 @@ export default function TripCostScreen() {
           </button>
         ))}
       </div>
-
-      <button className="add-vehicle-button section-spacing" onClick={() => setShowFillUp(true)}>
-        + Log a fill-up
-      </button>
 
       {showFillUp && (
         <FillUpModal

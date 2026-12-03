@@ -68,6 +68,10 @@ src/
                               where each came from (SPEC.md §6.1–6.2)
     fillUps.js                fill-up validation + real MPG, full-to-full
                               (SPEC.md §8)
+    routing.js                road distance (OSRM) + distance source labels
+                              — the only place a route is requested
+    geocode.js                address search (Nominatim), throttled + cached
+                              to its usage policy
     *.test.js                 unit tests for each of the above
 public/
   icon.png / icon-source.svg  the logo — same mark as the mobile build
@@ -151,10 +155,16 @@ are the same thing here.
 
 Cheapest/lowest-risk first, most custom/expensive last:
 
-1. **Maps/GPS + real distance** — swap the plain-number distance field in
-   `TripCostScreen.jsx` for a real destination input against a Directions
-   API (Google Maps Platform or Mapbox — the map *display* itself is
-   already real via Leaflet, this is specifically about route distance).
+1. **Maps/GPS + real distance** — done for validation: destination search
+   (Nominatim) + road miles (OSRM demo server), each behind one file in
+   `src/lib/`. Both free services are **not for launch**:
+   - Nominatim: search only on submit (no autocomplete), max 1 request/s
+     summed over all users, cache results, keep the OSM credit.
+   - OSRM demo: no guarantees, no heavy use, must stay free (never behind
+     Pro) and credited.
+   Before launch, swap `ROUTER_URL` / `SEARCH_URL` for Mapbox (or a paid
+   geocoder + self-hosted OSRM). Every distance shows its source: by road /
+   straight-line (only when routing fails) / you typed.
 2. **Vehicle data** — replace `mockVehicles` with NHTSA vPIC (VIN decode /
    make-model-year lookup, free, no key: `vpic.nhtsa.dot.gov/api`) and
    fueleconomy.gov (EPA MPG, free, no key: `fueleconomy.gov/ws/rest`).
