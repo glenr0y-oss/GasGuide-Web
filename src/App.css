@@ -171,6 +171,45 @@
   margin: 0 0 var(--space-sm);
 }
 
+/* Destination search: type, then Enter or Search. No search-as-you-type —
+   Nominatim's usage policy forbids autocomplete. */
+.search-row {
+  display: flex;
+  gap: var(--space-sm);
+  align-items: stretch;
+}
+
+.search-row .text-input {
+  flex: 1;
+  min-width: 0;
+}
+
+.search-button {
+  min-height: 48px;
+  padding: 0 var(--space-md);
+  background: var(--forest);
+  color: var(--cream);
+  border: none;
+  border-radius: var(--radius-md);
+  font-family: var(--font-heading);
+  font-weight: 700;
+  font-size: 15px;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.search-button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.route-credit {
+  display: block;
+  margin-top: 2px;
+  font-size: 11px;
+  color: var(--slate);
+}
+
 /* Destination search results dropdown */
 .search-results {
   display: flex;
@@ -522,19 +561,28 @@
   border-width: 5px;
 }
 
-/* Map screen */
+/* Map screen.
+   Leaflet stacks its panes and controls at z-index 400-1000. Without
+   `isolation: isolate` those layers compete with the rest of the page, so
+   the Trip Cost map drew over the pinned trip total while scrolling past it
+   ("trailing"). Isolating each map keeps its layers inside its own box. */
 .map-container {
   width: 100%;
   height: 42vh;
+  isolation: isolate;
 }
 
-/* Destination picker map (embedded in Trip Cost, not the full Stations tab) */
+/* Destination picker map (embedded in Trip Cost, not the full Stations tab).
+   translateZ(0) gives the rounded clip its own layer, so iOS Safari clips
+   the map's moving tiles to the corners while scrolling. */
 .picker-map {
   width: 100%;
   height: 200px;
   border-radius: var(--radius-md);
   overflow: hidden;
   margin-top: var(--space-sm);
+  isolation: isolate;
+  transform: translateZ(0);
 }
 
 .dest-pin {
