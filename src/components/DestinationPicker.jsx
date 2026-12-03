@@ -3,7 +3,7 @@ import { MapContainer, TileLayer, Marker, useMap } from 'react-leaflet';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { haversineMiles } from '../utils/geo';
-import { searchPlaces as defaultSearchPlaces, MIN_QUERY_LENGTH } from '../lib/geocode';
+import { searchPlaces as defaultSearchPlaces, MIN_QUERY_LENGTH, NEARBY_RADIUS_MILES } from '../lib/geocode';
 import { getRoadDistance as defaultGetRoadDistance, ROUTER_CREDIT } from '../lib/routing';
 
 // Same fallback center StationMapScreen.jsx uses, so the map never renders
@@ -45,38 +45,67 @@ export default function DestinationPicker({
   getRoadDistance = defaultGetRoadDistance,
 }) {
   const [query, setQuery] = useState('');
-  const [search, setSearch] = useState({ status: 'idle', results: [] });
+  const [search, setSearch] = useState({ status: 'idle', results: [], scope: 'none' });
   const [pin, setPin] = useState(null);
   const [route, setRoute] = useState({ status: 'idle' });
   const [manualMiles, setManualMiles] = useState('');
   const searchAbortRef = useRef(null);
+  const resultsRef = useRef(null);
+  const mapRef = useRef(null);
+
+  // Put the phone keyboard away so the map and results are visible.
+  function dismissKeyboard() {
+    if (typeof document !== 'undefined' && document.activeElement instanceof HTMLElement) {
+      document.activeElement.blur();
+    }
+  }
 
   // Search runs on submit only (Enter / Search button) — Nominatim's usage
-  // policy forbids search-as-you-type.
+  // policy forbids search-as-you-type. Nearby (~50 mi) first, wider only if
+  // nothing matches nearby (see lib/geocode.js).
   async function handleSearch(event) {
     event.preventDefault();
+    dismissKeyboard();
     if (query.trim().length < MIN_QUERY_LENGTH) {
-      setSearch({ status: 'too-short', results: [] });
+      setSearch({ status: 'too-short', results: [], scope: 'none' });
       return;
     }
     searchAbortRef.current?.abort();
     const controller = new AbortController();
     searchAbortRef.current = controller;
-    setSearch({ status: 'searching', results: [] });
+    setSearch({ status: 'searching', results: [], scope: 'none' });
     try {
-      const results = await searchPlaces(query, { signal: controller.signal });
-      setSearch({ status: results.length ? 'done' : 'none', results });
+      const { results, scope } = await searchPlaces(query, {
+        signal: controller.signal,
+        near: userLocation ?? null,
+      });
+      setSearch({ status: results.length ? 'done' : 'none', results, scope });
     } catch (err) {
-      if (err.name !== 'AbortError') setSearch({ status: 'error', results: [] });
+      if (err.name !== 'AbortError') setSearch({ status: 'error', results: [], scope: 'none' });
     }
   }
 
   useEffect(() => () => searchAbortRef.current?.abort(), []);
 
+  // The search box sits low on a phone screen, so bring what changed into
+  // view: the results when they arrive, then the map once a place is picked.
+  // 'nearest' scrolls only as far as needed and never under the pinned total.
+  useEffect(() => {
+    if (search.status === 'done') resultsRef.current?.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' });
+  }, [search.status]);
+  useEffect(() => {
+    if (pin) mapRef.current?.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' });
+  }, [pin]);
+
+  function closeResults() {
+    setSearch({ status: 'idle', results: [], scope: 'none' });
+  }
+
   function selectResult(result) {
+    dismissKeyboard();
     setPin({ lat: result.lat, lng: result.lng });
     setQuery(result.shortLabel);
-    setSearch({ status: 'idle', results: [] });
+    closeResults();
   }
 
   function handleDragEnd(e) {
@@ -130,8 +159,12 @@ export default function DestinationPicker({
       <form className="search-row" role="search" onSubmit={handleSearch}>
         <input
           className="text-input"
-          type="search"
+          type="text"
+          inputMode="search"
           enterKeyHint="search"
+          autoComplete="off"
+          autoCorrect="off"
+          spellCheck={false}
           aria-label="Destination"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
@@ -150,16 +183,41 @@ export default function DestinationPicker({
         <p className="body-muted">Search isn't reachable right now. Try again in a moment.</p>
       )}
       {search.results.length > 0 && (
-        <div className="search-results">
+        <div className="search-results" role="listbox" aria-label="Search results" ref={resultsRef}>
+          <div className="search-results-header">
+            <span>
+              {search.scope === 'nearby'
+                ? `Within about ${NEARBY_RADIUS_MILES} mi of you`
+                : userLocation
+                  ? `Nothing within ${NEARBY_RADIUS_MILES} mi, so showing farther matches`
+                  : 'Matches across the US'}
+            </span>
+            <button type="button" className="search-results-close" onClick={closeResults} aria-label="Close results">
+              ✕
+            </button>
+          </div>
           {search.results.map((r) => (
-            <button key={r.id} type="button" className="search-result-row" onClick={() => selectResult(r)}>
-              {r.label}
+            <button
+              key={r.id}
+              type="button"
+              role="option"
+              aria-selected="false"
+              className="search-result-row"
+              onClick={() => selectResult(r)}
+            >
+              <span className="search-result-text">
+                <span className="search-result-name">{r.shortLabel}</span>
+                {r.detail && <span className="search-result-detail">{r.detail}</span>}
+              </span>
+              {r.milesAway != null && (
+                <span className="search-result-distance stat-inline">~{r.milesAway.toFixed(0)} mi</span>
+              )}
             </button>
           ))}
         </div>
       )}
 
-      <div className="picker-map">
+      <div className="picker-map" ref={mapRef}>
         <MapContainer center={center} zoom={pin ? 14 : 11} style={{ height: '100%', width: '100%' }}>
           <TileLayer
             attribution='&copy; OpenStreetMap contributors'
