@@ -161,7 +161,7 @@ describe('required inputs (no verdict without them)', () => {
   it('uses the default floors when none are passed', () => {
     const { floors: _unused, ...noFloors } = base;
     const r = computeOffer(noFloors);
-    expect(r.floors).toEqual(DEFAULT_FLOORS);
+    expect(r.floors).toEqual({ ...DEFAULT_FLOORS, minFare: null });
   });
 });
 
@@ -283,3 +283,40 @@ describe('formatting', () => {
     );
   });
 });
+
+describe('minimum fare (SPEC §16)', () => {
+  const base = {
+    offerMiles: '2',
+    offerMinutes: '8',
+    returnMiles: '0',
+    fuelEconomy: 32,
+    pricePerUnit: 3.29,
+  };
+
+  it('declines an offer paying under the minimum, even if the rates look great', () => {
+    const r = computeOffer({ ...base, payout: '4.50', floors: { hourly: '18', perMile: '1.00', minFare: '5' } });
+    expect(r.verdict).toBe('decline');
+    expect(r.reasons).toEqual([{ kind: 'underMinFare', by: 0.5, floor: 5 }]);
+    expect(describeReason(r.reasons[0])).toBe('Pays under your $5.00 minimum fare');
+  });
+
+  it('counts exactly the minimum as meeting it', () => {
+    const r = computeOffer({ ...base, payout: '5', floors: { hourly: '18', perMile: '1.00', minFare: '5' } });
+    expect(r.verdict).toBe('take');
+  });
+
+  it('is off when blank or missing — existing verdicts unchanged', () => {
+    const blank = computeOffer({ ...base, payout: '4.50', floors: { hourly: '18', perMile: '1.00', minFare: '' } });
+    const missing = computeOffer({ ...base, payout: '4.50', floors: { hourly: '18', perMile: '1.00' } });
+    expect(blank.verdict).toBe('take');
+    expect(missing.verdict).toBe('take');
+    expect(blank.floors.minFare).toBeNull();
+  });
+
+  it('treats a garbage minimum as a floors problem, not a silent zero', () => {
+    const r = computeOffer({ ...base, payout: '9', floors: { hourly: '18', perMile: '1.00', minFare: 'abc' } });
+    expect(r.ok).toBe(false);
+    expect(r.missing).toContain('floors');
+  });
+});
+

@@ -260,6 +260,9 @@ Offer: **$5.25 · 6.8 mi · 24 min**, 3.0 mi back.
 - Compare rounded numbers to floors.
 - Send offer data off the device.
 - Accept or decline for the driver, or read the gig app's screen.
+- Depend on the driver typing while driving. Pings give ~10–15 seconds and
+  hand-held phone use while driving is illegal in Connecticut, so the moment
+  of decision is served by Your numbers (§16), which needs no input.
 - Interrupt entry with a modal.
 - Use the amber price pill for anything but a price.
 - Call anything "real MPG" before 2 valid full-to-full intervals exist.
@@ -322,3 +325,76 @@ Offer: **$5.25 · 6.8 mi · 24 min**, 3.0 mi back.
 | Do drivers think in gross $/mi (the "$1 a mile" rule) or net? Floors use net for consistency. | Testers | No |
 | Are $18/hr and $1.00/mi sensible starter floors in central CT? | Testers | No |
 | Should stacked orders get their own entry mode? | Testers | No |
+
+## 16. Drive tab: Your numbers, Check an offer, Shifts
+
+**Why.** Typing an offer into GasGuide during a ping doesn't work: Uber gives
+about 10–15 seconds to accept, and Connecticut bans hand-held phone use while
+driving. So the math moves to the moments when the driver is parked:
+
+| Moment | Segment | What it does |
+|---|---|---|
+| Before the shift | **Your numbers** (opens by default, nothing to type) | Today's accept rules to glance at when a ping comes in |
+| Parked, with time | **Check an offer** | The full verdict calculator (§5–§13) |
+| After the shift | **Shifts** | The Truth Report: what the shift really paid |
+
+### 16.1 Accept rules (`src/lib/driveRules.js`)
+
+Same inputs and floors as the verdict, worked back to what the ping must show
+(gross pay):
+
+```
+costPerMile   = pricePerUnit ÷ fuelEconomy  (+ wear ¢/mi ÷ 100 when on)
+perTripMile   = costPerMile + perMileFloor
+perTripMinute = hourlyFloor ÷ 60 + costPerMile × 0.5    (gas at 30 mph, as §6)
+minFare       = optional; offers paying less are a Decline in §6 too
+cheat sheet   = for 3/5/8/12/20 trip miles: max(perTripMile × miles, minFare)
+```
+
+Thresholds are shown **rounded up** to the cent, so meeting the displayed
+number always meets the real one. An offer paying exactly both rules is a
+Take in the calculator (pinned by a test), so the two can't disagree.
+
+**Pickups are a separate system.** They're unpaid and drivers judge them on
+their own, so they're kept out of the trip numbers: an optional **max pickup
+minutes** rule, plus what each pickup mile (and the max pickup) costs in gas.
+
+### 16.2 Driving styles
+
+After The Rideshare Guy's "Ant" (volume) and "Cherry Picker" (quality). A
+style is only a preset of floors; the screen shows whichever style the
+current floors match, else "Your own". Starting points, labelled as such:
+
+| Style | $/hr | $/mi | Min fare | Max pickup | Leads with |
+|---|---|---|---|---|---|
+| Ant | 20 | 0.60 | none | 12 min | per minute |
+| Cherry Picker | 18 | 1.10 | $5 | 8 min | per mile |
+
+### 16.3 Truth Report (`src/lib/shifts.js`)
+
+Logged parked, from totals the driver already has: earnings (tips included),
+hours online ("6.5", "6:30", "6h 30m"), miles driven, and optionally paid trip
+miles from the app's earnings summary.
+
+```
+net         = earnings − miles × costPerMile
+netPerHour  = net ÷ hours online        (headline: "/hr you kept")
+grossPerHour= earnings ÷ hours online   ("the apps paid")
+unpaid      = miles − paid miles, its own line with its gas cost
+```
+
+Each saved shift keeps a snapshot of the fuel economy and price it used, with
+their sources, so history doesn't change when gas prices do. A losing shift is
+shown as a loss. A 7-day summary appears from the second shift. Shifts stay on
+the device.
+
+### 16.4 Acceptance (check by hand)
+
+- [ ] The Drive tab opens on Your numbers with no keyboard.
+- [ ] Default Camry at $3.19 nearby: **$1.10 per trip mile · $0.35 per trip minute**.
+- [ ] Cherry Picker: $1.20/mi, $5.00 minimum, "Skip pickups over 8 min"; per mile listed first.
+- [ ] Ant lists per minute first. Changing any fine-tune number selects "Your own".
+- [ ] A Cherry Picker driver checking a $4.50 offer gets "Pays under your $5.00 minimum fare".
+- [ ] Shift $182.40 · 6:30 · 148 mi · 96 paid → **$25.79/hr kept**, 52 of 148 mi unpaid, $5.18.
+- [ ] Shifts survive a reload; removing one asks first.
+

@@ -55,9 +55,11 @@ src/
                             specific code in this file
   data/mockStations.js      placeholder station prices + the crowdsourced
                             price-report math — also carried over unchanged
-  screens/                  TripCostScreen, OfferScreen ("Worth it?"),
-                            StationMapScreen, VehicleProfileScreen,
-                            SettingsScreen
+  screens/                  TripCostScreen, DriveScreen (Your numbers ·
+                            Check an offer · Shifts), OfferScreen (the
+                            "Check an offer" calculator), StationMapScreen,
+                            VehicleProfileScreen, SettingsScreen
+  components/drive/         YourNumbersPanel, ShiftsPanel
   components/                PriceBadge, StatCard, FillUpModal, FillUpLog,
                             AddVehicleModal, DestinationPicker
   lib/                      pure logic, no React — the only place money or
@@ -68,6 +70,10 @@ src/
                               where each came from (SPEC.md §6.1–6.2)
     fillUps.js                fill-up validation + real MPG, full-to-full
                               (SPEC.md §8)
+    driveRules.js             accept rules for a ping (per trip mile / per
+                              trip minute / pickup limit) + driving styles
+                              (SPEC.md §16)
+    shifts.js                 Truth Report shift math (SPEC.md §16.3)
     routing.js                road distance (OSRM) + distance source labels
                               — the only place a route is requested
     geocode.js                address search (Nominatim), throttled + cached
@@ -92,7 +98,8 @@ pill, never a plain rectangle — reserved for prices specifically.
 A gig driver types an offer's payout, miles and minutes and gets Take /
 Borderline / Decline after gas (and optional wear), against floors they set.
 **SPEC.md is the source of truth** — inputs, math, verdict bands, edge cases
-and the never-do list. Rules that matter when changing it:
+and the never-do list. It lives on the Drive tab as "Check an offer", next to
+Your numbers (accept rules for a ping) and Shifts (the Truth Report), §16. Rules that matter when changing it:
 
 - No arithmetic in components. Screens call `computeOffer()` and render it.
 - Compare unrounded numbers to floors; round only for display.
@@ -100,6 +107,27 @@ and the never-do list. Rules that matter when changing it:
   combined; logged / nearby / typed). Never substitute a silent default.
 - No verdict when a required input is missing — say what's missing instead.
 - Offer data never leaves the device.
+
+## Platform guardrails — never cross these
+
+GasGuide stays a calculator the driver types into, parked. That design is
+what keeps it out of reach of Uber/Lyft legal action and keeps drivers'
+accounts safe (research: the project doc `platform-legal-risk.md`). Never
+build, even as an experiment:
+
+1. Account linking, logging into Uber/Lyft/DoorDash, or calling their APIs
+   without a signed partnership.
+2. Reading their screens (accessibility services, overlays, OCR of their
+   app), on any platform.
+3. Auto-accept / auto-decline, or any automation acting in their apps.
+4. Screenshots or recordings of their apps, their logos, colors or look-alike
+   UI; their names in GasGuide's name or icon. Plain-text "for Uber and Lyft
+   drivers" plus "not affiliated" is fine.
+5. Marketing that tells drivers to break platform terms. Factual claims about
+   the platforms must be sourced; opinions framed as opinions.
+6. Anything that needs the driver to type while driving. The ping gives
+   ~10–15 s and hand-held use is illegal in CT: the decision moment is served
+   by Your numbers (SPEC §16), which needs no input.
 
 ## The condition ("damage") model — deliberately manual
 
