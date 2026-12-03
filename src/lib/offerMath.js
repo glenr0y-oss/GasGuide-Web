@@ -40,7 +40,8 @@ export function parseAmount(value) {
  * @property {string|number} [returnMiles]     drive back to the zone; blank = 0
  * @property {number|null} fuelEconomy         mpg (gas) or mi/kWh (EV)
  * @property {number|null} pricePerUnit        $/gal or $/kWh
- * @property {{hourly: string|number, perMile: string|number}} [floors]
+ * @property {{hourly: string|number, perMile: string|number, minFare?: string|number}} [floors]
+ *           minFare: optional — offers paying less are a Decline (blank = no minimum)
  * @property {boolean} [wearEnabled]
  * @property {string|number} [wearCentsPerMile]
  */
@@ -66,6 +67,9 @@ export function computeOffer(input) {
   const pricePerUnit = typeof input.pricePerUnit === 'number' ? input.pricePerUnit : null;
   const hourlyFloor = parseAmount(input.floors?.hourly ?? DEFAULT_FLOORS.hourly);
   const perMileFloor = parseAmount(input.floors?.perMile ?? DEFAULT_FLOORS.perMile);
+  const rawMinFare = input.floors?.minFare;
+  const minFareBlank = rawMinFare == null || String(rawMinFare).trim() === '';
+  const minFare = minFareBlank ? null : parseAmount(rawMinFare);
   const wearEnabled = Boolean(input.wearEnabled);
   const wearCents = wearEnabled ? parseAmount(input.wearCentsPerMile) : 0;
 
@@ -76,7 +80,13 @@ export function computeOffer(input) {
   if (returnMiles == null || returnMiles < 0) missing.push('returnMiles');
   if (!(fuelEconomy > 0)) missing.push('fuelEconomy');
   if (!(pricePerUnit > 0)) missing.push('pricePerUnit');
-  if (hourlyFloor == null || hourlyFloor < 0 || perMileFloor == null || perMileFloor < 0) {
+  if (
+    hourlyFloor == null ||
+    hourlyFloor < 0 ||
+    perMileFloor == null ||
+    perMileFloor < 0 ||
+    (!minFareBlank && (minFare == null || minFare < 0))
+  ) {
     missing.push('floors');
   }
   if (wearEnabled && (wearCents == null || wearCents < 0)) missing.push('wear');
@@ -94,7 +104,7 @@ export function computeOffer(input) {
   const net = payout - fuelCost - wearCost;
   const hourly = net / (totalMinutes / 60);
   const perMile = net / totalMiles;
-  const floors = { hourly: hourlyFloor, perMile: perMileFloor };
+  const floors = { hourly: hourlyFloor, perMile: perMileFloor, minFare };
 
   return {
     ok: true,
@@ -118,17 +128,21 @@ export function computeOffer(input) {
     hourly,
     perMile,
     floors,
-    ...judge({ net, hourly, perMile, floors }),
+    ...judge({ net, hourly, perMile, floors, payout }),
   };
 }
 
 /**
- * The verdict rule from SPEC.md §6, on unrounded values.
+ * The verdict rule from SPEC.md §6, on unrounded values. An optional
+ * floors.minFare (SPEC §16) declines any offer paying less than it.
  * @returns {{verdict: Verdict, reasons: Array<object>}}
  */
-export function judge({ net, hourly, perMile, floors }) {
+export function judge({ net, hourly, perMile, floors, payout = null }) {
   if (!(net > 0)) {
     return { verdict: 'decline', reasons: [{ kind: 'loss', amount: net }] };
+  }
+  if (floors.minFare != null && floors.minFare > 0 && payout != null && payout < floors.minFare) {
+    return { verdict: 'decline', reasons: [{ kind: 'underMinFare', by: floors.minFare - payout, floor: floors.minFare }] };
   }
   const checks = [
     { metric: 'hourly', value: hourly, floor: floors.hourly },
@@ -174,6 +188,7 @@ export function formatSmallMoney(n) {
 /** Plain-English line for one reason object from judge(). */
 export function describeReason(reason) {
   if (reason.kind === 'loss') return "You'd lose money on this one.";
+  if (reason.kind === 'underMinFare') return `Pays under your ${formatMoney(reason.floor)} minimum fare`;
   const unit = reason.metric === 'hourly' ? '/hr' : '/mi';
   const amount = reason.metric === 'hourly' ? formatMoney(reason.by) : formatSmallMoney(reason.by);
   const floor = formatMoney(reason.floor);
