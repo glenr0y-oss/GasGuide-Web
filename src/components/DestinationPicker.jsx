@@ -1,8 +1,10 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { MapContainer, TileLayer, Marker, useMap } from 'react-leaflet';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { haversineMiles } from '../utils/geo';
+import { searchPlaces as defaultSearchPlaces, MIN_QUERY_LENGTH } from '../lib/geocode';
+import { getRoadDistance as defaultGetRoadDistance, ROUTER_CREDIT } from '../lib/routing';
 
 // Same fallback center StationMapScreen.jsx uses, so the map never renders
 // blank before a pin or the user's location is available.
@@ -27,58 +29,93 @@ function RecenterMap({ lat, lng }) {
   return null;
 }
 
-export default function DestinationPicker({ onDistanceChange, userLocation, locationStatus }) {
+/**
+ * Destination search + pin → trip distance.
+ *
+ * Reports distance as onDistanceChange({ miles, source }) where source is
+ * 'road' (driving route), 'straight' (route unavailable — labelled as such,
+ * never passed off as driving miles) or 'typed' (location off, user entered
+ * miles). searchPlaces / getRoadDistance are injectable for tests.
+ */
+export default function DestinationPicker({
+  onDistanceChange,
+  userLocation,
+  locationStatus,
+  searchPlaces = defaultSearchPlaces,
+  getRoadDistance = defaultGetRoadDistance,
+}) {
   const [query, setQuery] = useState('');
-  const [results, setResults] = useState([]);
+  const [search, setSearch] = useState({ status: 'idle', results: [] });
   const [pin, setPin] = useState(null);
+  const [route, setRoute] = useState({ status: 'idle' });
   const [manualMiles, setManualMiles] = useState('');
-  const abortRef = useRef(null);
+  const searchAbortRef = useRef(null);
 
-  useEffect(() => {
-    if (query.trim().length < 3) {
-      setResults([]);
+  // Search runs on submit only (Enter / Search button) — Nominatim's usage
+  // policy forbids search-as-you-type.
+  async function handleSearch(event) {
+    event.preventDefault();
+    if (query.trim().length < MIN_QUERY_LENGTH) {
+      setSearch({ status: 'too-short', results: [] });
       return;
     }
-    const timer = setTimeout(() => {
-      if (abortRef.current) abortRef.current.abort();
-      const controller = new AbortController();
-      abortRef.current = controller;
-      fetch(
-        `https://nominatim.openstreetmap.org/search?format=jsonv2&limit=5&q=${encodeURIComponent(query)}`,
-        { signal: controller.signal }
-      )
-        .then((res) => res.json())
-        .then(setResults)
-        .catch((err) => {
-          if (err.name !== 'AbortError') setResults([]);
-        });
-    }, 500);
-    return () => clearTimeout(timer);
-  }, [query]);
+    searchAbortRef.current?.abort();
+    const controller = new AbortController();
+    searchAbortRef.current = controller;
+    setSearch({ status: 'searching', results: [] });
+    try {
+      const results = await searchPlaces(query, { signal: controller.signal });
+      setSearch({ status: results.length ? 'done' : 'none', results });
+    } catch (err) {
+      if (err.name !== 'AbortError') setSearch({ status: 'error', results: [] });
+    }
+  }
+
+  useEffect(() => () => searchAbortRef.current?.abort(), []);
 
   function selectResult(result) {
-    setPin({ lat: parseFloat(result.lat), lng: parseFloat(result.lon) });
-    setQuery(result.display_name.split(',').slice(0, 2).join(','));
-    setResults([]);
+    setPin({ lat: result.lat, lng: result.lng });
+    setQuery(result.shortLabel);
+    setSearch({ status: 'idle', results: [] });
   }
 
   function handleDragEnd(e) {
     const { lat, lng } = e.target.getLatLng();
-    setPin((p) => ({ ...p, lat, lng }));
+    setPin({ lat, lng });
   }
 
-  const distanceMiles = useMemo(() => {
-    if (!userLocation || !pin) return null;
-    return haversineMiles(userLocation.lat, userLocation.lng, pin.lat, pin.lng);
-  }, [userLocation, pin]);
-
+  // One route request per destination change (pick or drag) — never on a
+  // timer. Location is a single fix (useGeolocation), so this can't loop.
+  const fromLat = userLocation?.lat;
+  const fromLng = userLocation?.lng;
+  const toLat = pin?.lat;
+  const toLng = pin?.lng;
   useEffect(() => {
-    if (distanceMiles != null) onDistanceChange(distanceMiles);
-  }, [distanceMiles, onDistanceChange]);
+    if (fromLat == null || toLat == null) return undefined;
+    const from = { lat: fromLat, lng: fromLng };
+    const to = { lat: toLat, lng: toLng };
+    const controller = new AbortController();
+    setRoute({ status: 'routing' });
+
+    getRoadDistance(from, to, { signal: controller.signal })
+      .then(({ miles, minutes }) => {
+        setRoute({ status: 'road', miles, minutes });
+        onDistanceChange({ miles, source: 'road' });
+      })
+      .catch((err) => {
+        if (err.name === 'AbortError') return;
+        const miles = haversineMiles(from.lat, from.lng, to.lat, to.lng);
+        setRoute({ status: 'straight', miles });
+        onDistanceChange({ miles, source: 'straight' });
+      });
+
+    return () => controller.abort();
+  }, [fromLat, fromLng, toLat, toLng, getRoadDistance, onDistanceChange]);
 
   function handleManualMiles(value) {
     setManualMiles(value);
-    onDistanceChange(parseFloat(value) || 0);
+    const miles = parseFloat(value);
+    onDistanceChange({ miles: Number.isFinite(miles) && miles > 0 ? miles : 0, source: 'typed' });
   }
 
   const center = pin
@@ -90,17 +127,33 @@ export default function DestinationPicker({ onDistanceChange, userLocation, loca
 
   return (
     <div>
-      <input
-        className="text-input"
-        value={query}
-        onChange={(e) => setQuery(e.target.value)}
-        placeholder="Search an address or place"
-      />
-      {results.length > 0 && (
+      <form className="search-row" role="search" onSubmit={handleSearch}>
+        <input
+          className="text-input"
+          type="search"
+          enterKeyHint="search"
+          aria-label="Destination"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder="Search an address or place"
+        />
+        <button className="search-button" type="submit" disabled={search.status === 'searching'}>
+          {search.status === 'searching' ? 'Searching…' : 'Search'}
+        </button>
+      </form>
+
+      {search.status === 'too-short' && (
+        <p className="body-muted">Type at least {MIN_QUERY_LENGTH} characters, then search.</p>
+      )}
+      {search.status === 'none' && <p className="body-muted">No places found. Try adding the town.</p>}
+      {search.status === 'error' && (
+        <p className="body-muted">Search isn't reachable right now. Try again in a moment.</p>
+      )}
+      {search.results.length > 0 && (
         <div className="search-results">
-          {results.map((r) => (
-            <button key={r.place_id} className="search-result-row" onClick={() => selectResult(r)}>
-              {r.display_name}
+          {search.results.map((r) => (
+            <button key={r.id} type="button" className="search-result-row" onClick={() => selectResult(r)}>
+              {r.label}
             </button>
           ))}
         </div>
@@ -124,9 +177,18 @@ export default function DestinationPicker({ onDistanceChange, userLocation, loca
         </MapContainer>
       </div>
 
-      {distanceMiles != null && (
-        <p className="body-muted">
-          ≈ {distanceMiles.toFixed(1)} mi straight-line — actual driving distance may be longer.
+      {route.status === 'routing' && <p className="body-muted">Getting the driving distance…</p>}
+      {route.status === 'road' && (
+        <p className="body-muted route-line">
+          <span className="stat-inline">{route.miles.toFixed(1)} mi</span> by road
+          {route.minutes != null && <> · about <span className="stat-inline">{Math.round(route.minutes)} min</span> without traffic</>}
+          <span className="route-credit">{ROUTER_CREDIT}</span>
+        </p>
+      )}
+      {route.status === 'straight' && (
+        <p className="body-muted route-line">
+          Couldn't get a driving route right now, so this uses{' '}
+          <span className="stat-inline">{route.miles.toFixed(1)} mi</span> straight-line. Driving is usually longer.
         </p>
       )}
 
@@ -142,6 +204,7 @@ export default function DestinationPicker({ onDistanceChange, userLocation, loca
           </p>
           <input
             className="text-input"
+            aria-label="Trip miles"
             value={manualMiles}
             onChange={(e) => handleManualMiles(e.target.value)}
             inputMode="decimal"
