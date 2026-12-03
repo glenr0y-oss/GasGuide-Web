@@ -1292,3 +1292,366 @@
   /* .verdict-stat-value scales on its own (see its clamp); a fixed size
      here would override that and bring back the 320px collision. */
 }
+
+/* ===== Drive tab (SPEC §16) ============================================ */
+
+/* Segmented switch: Your numbers · Check an offer · Shifts */
+.segmented-wrap {
+  padding: var(--space-md) var(--space-lg) 0;
+}
+
+.segmented {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+  padding: 4px;
+  background: var(--white);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+}
+
+.segment {
+  min-height: 40px;
+  padding: 0 var(--space-xs);
+  border: none;
+  border-radius: var(--radius-pill);
+  background: none;
+  color: var(--slate);
+  font-family: var(--font-heading);
+  font-weight: 700;
+  font-size: 13px;
+  line-height: 1.1;
+  cursor: pointer;
+}
+
+.segment.active {
+  background: var(--forest);
+  color: var(--cream);
+}
+
+/* Driving style picker */
+.style-picker {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-sm);
+}
+
+.style-option {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-height: 88px;
+  padding: var(--space-sm);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--white);
+  color: var(--charcoal);
+  text-align: left;
+  font-family: inherit;
+  cursor: pointer;
+}
+
+.style-option.own {
+  cursor: default;
+}
+
+.style-option.selected {
+  border: 2px solid var(--forest);
+  background: var(--sage);
+  padding: calc(var(--space-sm) - 1px);
+}
+
+.style-name {
+  font-family: var(--font-heading);
+  font-weight: 700;
+  font-size: 15px;
+}
+
+.style-tagline {
+  font-size: 12px;
+  line-height: 1.3;
+  color: var(--slate);
+}
+
+.style-option.selected .style-tagline {
+  color: var(--forest-dark);
+}
+
+/* Today's accept rules: the one card to glance at when a ping comes in.
+   One thing huge (the two numbers), everything else small. */
+.rules-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+  margin-top: var(--space-sm);
+  padding: var(--space-lg);
+  border-radius: var(--radius-lg);
+  background: var(--forest);
+  color: var(--cream);
+  box-shadow: 0 10px 24px -14px rgba(18, 42, 32, 0.55);
+}
+
+.rules-kicker {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  opacity: 0.85;
+}
+
+.rules-stats {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: var(--space-lg);
+  row-gap: var(--space-sm);
+}
+
+.rules-stat {
+  display: flex;
+  flex-direction: column;
+}
+
+.rules-value {
+  font-family: var(--font-heading);
+  font-weight: 800;
+  font-size: clamp(30px, 10vw, 40px);
+  line-height: 1.05;
+  font-variant-numeric: tabular-nums;
+}
+
+.rules-unit {
+  font-size: 13px;
+  opacity: 0.85;
+}
+
+.rules-line {
+  margin: 0;
+  font-size: 15px;
+}
+
+.rules-card .stat-inline {
+  color: inherit;
+}
+
+.rules-caption {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.45;
+  opacity: 0.85;
+}
+
+/* Pickups: a separate system, on purpose */
+.pickup-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+  padding: var(--space-md);
+  border: 1px solid var(--border);
+  border-left: 4px solid var(--moss);
+  border-radius: var(--radius-md);
+  background: var(--white);
+}
+
+.pickup-title {
+  font-family: var(--font-heading);
+  font-weight: 700;
+  font-size: 14px;
+}
+
+.pickup-rule {
+  margin: 0;
+  font-size: 15px;
+}
+
+.pickup-aside {
+  margin: 0;
+  font-size: 13px;
+  color: var(--slate);
+}
+
+/* Cheat sheet: minimum pay by trip miles */
+.cheat-sheet {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: var(--space-xs);
+}
+
+.cheat-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: var(--space-sm) 2px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--white);
+}
+
+.cheat-miles {
+  font-size: 12px;
+  color: var(--slate);
+}
+
+.cheat-pay {
+  font-size: 14px;
+}
+
+.drive-safety {
+  margin: var(--space-sm) 0 0;
+  padding: var(--space-sm) var(--space-md);
+  border-radius: var(--radius-md);
+  background: var(--white);
+  border: 1px dashed var(--border);
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--slate);
+}
+
+/* Truth Report */
+.truth-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+  padding: var(--space-lg);
+  border-radius: var(--radius-lg);
+  background: var(--forest);
+  color: var(--cream);
+  box-shadow: 0 10px 24px -14px rgba(18, 42, 32, 0.55);
+}
+
+.truth-card.loss {
+  background: var(--verdict-decline-bg);
+  color: var(--verdict-decline-fg);
+}
+
+.truth-card.empty {
+  background: var(--white);
+  color: var(--charcoal);
+  border: 1px solid var(--border);
+  box-shadow: none;
+}
+
+.truth-kicker {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  opacity: 0.85;
+}
+
+.truth-empty {
+  margin: 0;
+  font-size: 14px;
+  color: var(--slate);
+}
+
+.truth-hero {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: var(--space-xs);
+}
+
+.truth-value {
+  font-family: var(--font-heading);
+  font-weight: 800;
+  font-size: clamp(40px, 14vw, 56px);
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.truth-unit {
+  font-size: 15px;
+  opacity: 0.85;
+}
+
+.truth-line {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+.truth-line.muted,
+.truth-source {
+  opacity: 0.8;
+  font-size: 12px;
+  margin: 0;
+}
+
+.truth-unpaid {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: var(--space-sm) var(--space-md);
+  border-radius: var(--radius-md);
+  background: rgba(255, 255, 255, 0.12);
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+.truth-unpaid-title {
+  font-family: var(--font-heading);
+  font-weight: 700;
+}
+
+.truth-card .stat-inline {
+  color: inherit;
+}
+
+.week-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+  padding: var(--space-md);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--white);
+}
+
+.week-line {
+  margin: 0;
+  font-size: 14px;
+}
+
+.shift-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+}
+
+.shift-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.shift-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-sm);
+  padding: var(--space-sm) 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.shift-row-main {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.shift-row-date {
+  font-size: 12px;
+  color: var(--slate);
+}
+
+.shift-row-figures {
+  font-size: 14px;
+}
+
+.shift-row-actions {
+  display: flex;
+  flex-shrink: 0;
+}

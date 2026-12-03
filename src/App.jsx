@@ -3,7 +3,7 @@ import { VehicleProvider } from './context/VehicleContext';
 import { ProProvider, usePro } from './context/ProContext';
 import { PreferencesProvider } from './context/PreferencesContext';
 import TripCostScreen from './screens/TripCostScreen';
-import OfferScreen from './screens/OfferScreen';
+import DriveScreen from './screens/DriveScreen';
 import StationMapScreen from './screens/StationMapScreen';
 import VehicleProfileScreen from './screens/VehicleProfileScreen';
 import SettingsScreen from './screens/SettingsScreen';
@@ -12,7 +12,8 @@ import './App.css';
 
 const TABS = [
   { id: 'trip', label: 'Trip Cost', icon: '⛽', Component: TripCostScreen },
-  { id: 'offer', label: 'Worth it?', icon: '⚖️', Component: OfferScreen },
+  // Drive: Your numbers (glance at a ping) · Check an offer · Shifts (SPEC §16)
+  { id: 'drive', label: 'Drive', icon: '⚖️', Component: DriveScreen },
   { id: 'map', label: 'Stations', icon: '📍', Component: StationMapScreen },
   { id: 'vehicle', label: 'Vehicle', icon: '🚗', Component: VehicleProfileScreen },
   { id: 'settings', label: 'Settings', icon: '⚙️', Component: SettingsScreen },
@@ -45,7 +46,7 @@ function AppShell({ activeTab, setActiveTab, ActiveScreen }) {
 
       {/* Keyed by tab so every tab opens scrolled to the top. Without the
           key the one scroll container kept the last tab's position, and
-          "Worth it?" could open with its autofocused Payout field hidden
+          "Check an offer" could open with its autofocused Payout field hidden
           under the pinned verdict card. */}
       <main className="app-content" key={activeTab}>
         <ActiveScreen />

@@ -8,14 +8,22 @@ const DEFAULT_PREFERENCES = {
   findStationsNearMe: true,
   // "Worth it?" screen. Stored as the strings the driver typed so the
   // inputs round-trip exactly ("1.00" stays "1.00"); src/lib parses them.
-  offerFloors: { hourly: '18', perMile: '1.00' },
+  // minFare and maxPickupMinutes are optional (blank = none); see SPEC §16.
+  offerFloors: { hourly: '18', perMile: '1.00', minFare: '', maxPickupMinutes: '' },
   offerReturnMiles: '',
   offerWear: { enabled: false, centsPerMile: '' },
 };
 
 function loadPreferences() {
   const stored = readJson(STORAGE_KEY, null);
-  return stored && typeof stored === 'object' ? { ...DEFAULT_PREFERENCES, ...stored } : DEFAULT_PREFERENCES;
+  if (!stored || typeof stored !== 'object') return DEFAULT_PREFERENCES;
+  // Nested merge for floors, so floors saved before minFare/maxPickupMinutes
+  // existed pick up the new (blank) fields.
+  return {
+    ...DEFAULT_PREFERENCES,
+    ...stored,
+    offerFloors: { ...DEFAULT_PREFERENCES.offerFloors, ...(stored.offerFloors ?? {}) },
+  };
 }
 
 const PreferencesContext = createContext(null);

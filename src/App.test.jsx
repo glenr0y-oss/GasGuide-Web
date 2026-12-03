@@ -14,16 +14,25 @@ describe('tab shell', () => {
     tab('Vehicle');
     const vehicleMain = document.querySelector('.app-content');
     vehicleMain.scrollTop = 150;
-    tab('Worth it');
+    tab('Drive');
     const offerMain = document.querySelector('.app-content');
     // A fresh scroll container per tab, so no scroll position carries over.
     expect(offerMain).not.toBe(vehicleMain);
     expect(offerMain.scrollTop).toBe(0);
   });
 
-  it('puts the cursor in Payout when Worth it? opens', () => {
+  it('opens Drive on Your numbers with no keyboard (nothing to type while driving)', () => {
     render(<App />);
-    tab('Worth it');
+    tab('Drive');
+    expect(screen.getByRole('tab', { name: 'Your numbers' }).getAttribute('aria-selected')).toBe('true');
+    expect(screen.getByLabelText('Take a ride when')).toBeTruthy();
+    expect(document.activeElement).toBe(document.body);
+  });
+
+  it('puts the cursor in Payout when Check an offer opens', () => {
+    render(<App />);
+    tab('Drive');
+    fireEvent.click(screen.getByRole('tab', { name: 'Check an offer' }));
     expect(document.activeElement).toBe(screen.getByLabelText('Payout'));
   });
 });

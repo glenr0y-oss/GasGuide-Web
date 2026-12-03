@@ -218,7 +218,7 @@ function joinWords(words) {
   return `${words.slice(0, -1).join(', ')} and ${words[words.length - 1]}`;
 }
 
-function NumberField({ label, hint, prefix, value, onChange, placeholder, inputMode = 'decimal', autoFocus = false }) {
+export function NumberField({ label, hint, prefix, value, onChange, placeholder, inputMode = 'decimal', autoFocus = false }) {
   return (
     <label className="field">
       <span className="field-label">{label}</span>
@@ -241,7 +241,7 @@ function NumberField({ label, hint, prefix, value, onChange, placeholder, inputM
   );
 }
 
-function EfficiencySource({ efficiency, summary, effUnit, isEv }) {
+export function EfficiencySource({ efficiency, summary, effUnit, isEv }) {
   const needed = summary.fullFillUpsNeeded;
   const toReal = `${needed} more full ${isEv ? 'charge' : 'fill-up'}${needed === 1 ? '' : 's'} to use your real ${effUnit}`;
   const penalty = efficiency.penaltyPct ? `, −${efficiency.penaltyPct}% for what you flagged` : '';
@@ -271,7 +271,7 @@ function EfficiencySource({ efficiency, summary, effUnit, isEv }) {
   }
 }
 
-function PriceRow({ price, priceUnit, editing, override, onEdit, onOverride, onDone, onReset }) {
+export function PriceRow({ price, priceUnit, editing, override, onEdit, onOverride, onDone, onReset }) {
   if (editing) {
     return (
       <div className="price-edit">
@@ -367,7 +367,10 @@ function FloorsCard({ floors, wear, afterCosts, onFloors, onWear }) {
   return (
     <section className="floors-card section-spacing" aria-label="Your floors">
       <span className="label">Your floors</span>
-      <p className="hint">The least you&apos;ll take, {afterCosts}. Meet both and it&apos;s a Take.</p>
+      <p className="hint">
+        The least you&apos;ll take, {afterCosts}. Meet both and it&apos;s a Take. Pick Ant or Cherry Picker under Your
+        numbers to fill these in.
+      </p>
       <div className="floors-grid">
         <NumberField
           label="Per hour"
@@ -384,6 +387,14 @@ function FloorsCard({ floors, wear, afterCosts, onFloors, onWear }) {
           placeholder="1.00"
         />
       </div>
+      <NumberField
+        label="Minimum fare"
+        hint="Optional — offers paying less are a Decline. Blank = no minimum."
+        prefix="$"
+        value={floors.minFare ?? ''}
+        onChange={(v) => onFloors({ ...floors, minFare: v })}
+        placeholder="none"
+      />
       <button
         type="button"
         className="check-row"
