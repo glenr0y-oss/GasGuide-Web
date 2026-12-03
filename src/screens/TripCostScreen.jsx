@@ -84,6 +84,14 @@ export default function TripCostScreen() {
         )}
       </div>
 
+      {/* The main thing GasGuide asks of drivers, so it sits right under the
+          total, not at the bottom. The line under it says what it does today; once the shared price network exists,
+          lead with "Help keep prices accurate nearby" (CLAUDE.md). */}
+      <button className="fillup-cta" onClick={() => setShowFillUp(true)}>
+        <span className="fillup-cta-title">⛽ Log a fill-up</span>
+        <span className="fillup-cta-sub">Updates your gas price and measures your real MPG.</span>
+      </button>
+
       <div className="divider" />
 
       <span className="label">1. Vehicle</span>
@@ -120,10 +128,6 @@ export default function TripCostScreen() {
           </button>
         ))}
       </div>
-
-      <button className="add-vehicle-button section-spacing" onClick={() => setShowFillUp(true)}>
-        + Log a fill-up
-      </button>
 
       {showFillUp && (
         <FillUpModal
